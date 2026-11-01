@@ -112,6 +112,17 @@ class FetchResult:
         return [o.error for o in self.outcomes if o.error is not None]
 
     @property
+    def ok(self) -> bool:
+        """True when no country reported a fetch failure.
+
+        Equivalent to ``not result.errors``. ``xml_fallback_errors`` are
+        diagnostics, not failures, so they do not affect ``ok``. An empty
+        result may be filtered, truncated, or fetched with a zero limit;
+        ``ok`` does not prove that the app has no reviews.
+        """
+        return not self.errors
+
+    @property
     def xml_fallback_errors(self) -> list[FetchError]:
         """Every empty App Store RSS answer the XML feed could not confirm.
 
