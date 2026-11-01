@@ -73,6 +73,8 @@ from app_reviews import DeviceMetadata
 
 `Review` is hashable, and two reviews are equal when every field matches except `raw` and `fetched_at`. A review fetched twice is therefore the same review, so `set(reviews)` removes re-fetched duplicates. Use `review.key` when you need the identity alone. `AppStoreVersion` is hashable too; its `release_notes` dict still counts for equality.
 
+Models that hold a list are not hashable in practice: `hash(FetchResult(...))` and `hash(PageResult(...))` raise `TypeError`, even though the frozen dataclass advertises `__hash__`. Hash the `Review` objects inside them, or their `key`s.
+
 ### Review IDs
 
 `id` is the identifier the source assigned, passed through unchanged: the App Store RSS `id` or Connect `customerReviews.id`, the Google Play `batchexecute` review id or `androidpublisher` `reviewId`.
@@ -107,7 +109,7 @@ from app_reviews import FetchResult
 | `reviews` | `list[Review]` | The fetched reviews, merged across countries, filtered and sorted. |
 | `errors` | `list[FetchError]` | Per-country fetch failures. Derived from `outcomes`, so it can never disagree with them or be lost by a transform. |
 | `xml_fallback_errors` | `list[FetchError]` | App Store RSS pages whose empty JSON answer the XML feed could not confirm. Diagnostics, not failures, so they are not in `errors`. Derived from `outcomes`. |
-| `ok` | `bool` | `True` when no country failed, that is `not result.errors`. `xml_fallback_errors` do not count: those pages still succeeded. An empty result with `ok` is a genuine "no reviews". |
+| `ok` | `bool` | `True` when no country reported a fetch failure, equivalent to `not result.errors`. `xml_fallback_errors` are diagnostics and do not affect it. It does not imply that all available reviews were fetched. |
 | `outcomes` | `list[CountryOutcome]` | One entry per country actually walked. See [CountryOutcome](#countryoutcome). |
 | `skipped_reviews` | `int` | Total malformed or unusable review rows skipped across all outcomes. Derived from `outcomes`. |
 
@@ -130,6 +132,12 @@ the difference between an empty success and a failed fetch matters. Use
 includes provider payloads inside serialized reviews.
 
 A fetch can partially succeed. Check `result.errors` to see which countries failed, and `result.outcomes` for the full per-country picture, including countries that succeeded but stopped early on `since` or `limit`.
+
+An empty result with `ok=True` does not prove that the app has no reviews:
+filters can remove every review, truncating with `result.limit(0)` empties a
+result, and fetching with `limit=0` can return without walking any country.
+Inspect `outcomes` and the filters and limits you applied to interpret an empty
+result.
 
 !!! warning "Errors are more visible than they used to be"
     Older versions discarded a country's page error once that country had
@@ -409,7 +417,7 @@ Unlike `Sort`, this orders the pages Connect sends, not the final result. Only
 
 ## RetryConfig
 
-HTTP retry and timeout settings.
+HTTP retry and timeout settings. `timeout` is honoured wherever the config goes: `AppStoreReviews(retry=...)` and `HttpClient(retry=...)` both use it, and an explicit `HttpClient(timeout=...)` wins over it.
 
 ```python
 from app_reviews import RetryConfig
@@ -543,7 +551,7 @@ with AppStoreSearch() as client:
 ## AppStoreVersion
 
 One version of an app as App Store Connect records it, returned newest
-`created_at` first by `AppStoreVersions(auth).versions()` / `aversions()`.
+`created_at` first by `AppStoreVersions(auth=auth).versions()` / `aversions()`.
 
 The official API has no release date. For when versions reached the store, use
 [`AppVersionEntry`](#appversionentry) from `version_history()`.
