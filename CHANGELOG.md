@@ -59,6 +59,10 @@ recent versions are also kept in
   timestamps.
 - `GooglePlaySearch` and `AppStoreSearch.version_history()` now parse a page
   full of unclosed script markers in linear time instead of stalling.
+- `aiter_reviews()` and `aiter_pages()` explicitly close their inner page walks
+  when the outer generator returns (including at a `limit`) or is closed. A
+  caller's early `break` does not close that generator: use
+  `contextlib.aclosing()` around the stream for prompt cleanup.
 
 ## [1.3.0] - 2026-10-25
 
