@@ -360,8 +360,8 @@ class TestTheKeyIsLoadedOnceUnderConcurrentFirstRequests:
 
         monkeypatch.setattr("app_reviews.googleplay.api.GoogleAuth", SlowToBuild)
         replies = _replies(_Api(httpx.Response(200, json=_review(_USER))))
-        observed_lock = ObservedLock(replies._google_auth_lock)
-        monkeypatch.setattr(replies, "_google_auth_lock", observed_lock)
+        observed_lock = ObservedLock(replies._token_source_lock)
+        monkeypatch.setattr(replies, "_token_source_lock", observed_lock)
 
         with ThreadPoolExecutor(max_workers=2) as threads:
             first = threads.submit(replies.get_reply, "gp-1", package_name="com.app")
