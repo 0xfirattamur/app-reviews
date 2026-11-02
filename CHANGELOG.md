@@ -63,6 +63,9 @@ recent versions are also kept in
   when the outer generator returns (including at a `limit`) or is closed. A
   caller's early `break` does not close that generator: use
   `contextlib.aclosing()` around the stream for prompt cleanup.
+- `close()` and `aclose()` on a client whose async pool was built under an event
+  loop that has since closed (`asyncio.run(client.afetch(...))` then
+  `client.close()`) no longer raise `Event loop is closed`.
 
 ## [1.3.0] - 2026-10-25
 
