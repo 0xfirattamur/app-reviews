@@ -19,6 +19,11 @@ from app_reviews.models.types import (
     StopReason,
 )
 
+ENVELOPE_SCHEMA_VERSION = 1
+"""The ``"schema_version"`` ``FetchResult.to_dict`` writes, so a consumer that
+stored an envelope can tell which shape it holds. Bump it when a key is removed
+or changes meaning; adding a key does not."""
+
 
 @dataclass(frozen=True, slots=True)
 class FetchError:
@@ -112,6 +117,17 @@ class FetchResult:
         return [o.error for o in self.outcomes if o.error is not None]
 
     @property
+    def ok(self) -> bool:
+        """True when no country reported a fetch failure.
+
+        Equivalent to ``not result.errors``. ``xml_fallback_errors`` are
+        diagnostics, not failures, so they do not affect ``ok``. An empty
+        result may be filtered, truncated, or fetched with a zero limit;
+        ``ok`` does not prove that the app has no reviews.
+        """
+        return not self.errors
+
+    @property
     def xml_fallback_errors(self) -> list[FetchError]:
         """Every empty App Store RSS answer the XML feed could not confirm.
 
@@ -203,9 +219,11 @@ class FetchResult:
 
         ``to_dicts`` remains the compatibility API for callers that only need
         review rows. This envelope also preserves diagnostics so an empty
-        success cannot be confused with a provider failure.
+        success cannot be confused with a provider failure. The first key,
+        ``"schema_version"``, versions the envelope for stored copies.
         """
         return {
+            "schema_version": ENVELOPE_SCHEMA_VERSION,
             "reviews": self.to_dicts(include_raw=include_raw),
             "outcomes": [outcome.to_dict() for outcome in self.outcomes],
             "errors": [error.to_dict() for error in self.errors],
