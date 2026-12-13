@@ -389,8 +389,8 @@ class TestTheKeyIsLoadedOnceUnderConcurrentFirstRequests:
             "app_reviews.appstore.api.load_connect_credentials", slow_load
         )
         replies = _replies(Recorder(httpx.Response(200, json={"data": None})))
-        observed_lock = ObservedLock(replies._signer_lock)
-        monkeypatch.setattr(replies, "_signer_lock", observed_lock)
+        observed_lock = ObservedLock(replies._token_source_lock)
+        monkeypatch.setattr(replies, "_token_source_lock", observed_lock)
 
         with ThreadPoolExecutor(max_workers=2) as threads:
             first = threads.submit(replies.get_reply, "review-1")
