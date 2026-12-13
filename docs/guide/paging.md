@@ -86,6 +86,36 @@ reviews fetched will be the ones the caller actually wants. With a
 ones. See [Source capabilities](../reference/capabilities.md) for which sources
 guarantee newest-first ordering.
 
+`aiter_pages()` is the async twin. If you stop consuming it early, wrap the
+stream in `contextlib.aclosing()` so leaving the context closes it explicitly:
+
+```python
+import asyncio
+from contextlib import aclosing
+
+from app_reviews import AppStoreReviews
+
+
+async def main():
+    async with (
+        AppStoreReviews() as client,
+        aclosing(client.aiter_pages("324684580", country="us")) as pages,
+    ):
+        async for page in pages:
+            print(len(page.reviews), page.next_cursor)
+            break
+
+
+asyncio.run(main())
+```
+
+The client context closes the connection pool it owns; the `aclosing` context
+closes the stream before the client exits. These are separate lifetimes:
+`async with client` alone does not close a suspended stream. A caller's `break`
+leaves the outer async generator suspended. Its inner page walk is closed when
+the outer generator returns (including when it reaches `limit`) or is explicitly
+closed, not merely when the caller leaves `async for`.
+
 ---
 
 ## Streaming reviews
@@ -144,7 +174,53 @@ global source. `page.reviews` counts what was fetched, before `since` and `limit
 trim what is yielded. The callback runs inline on both twins, so keep it quick;
 an exception from it ends the stream.
 
-`aiter_reviews()` is the async twin.
+`aiter_reviews()` is the async twin. As with async pages, explicitly close the
+outer stream if you break early:
+
+```python
+import asyncio
+from contextlib import aclosing
+
+from app_reviews import AppStoreReviews
+
+
+async def main():
+    async with (
+        AppStoreReviews() as client,
+        aclosing(
+            client.aiter_reviews("324684580", countries=["us", "gb"])
+        ) as reviews,
+    ):
+        async for review in reviews:
+            print(review.body)
+            break
+
+
+asyncio.run(main())
+```
+
+Leaving `aclosing` closes the review stream and its inner country/page
+generators before the owning client's context closes its connection pool.
+
+---
+
+## Deadline and memory bounds
+
+Two limits shape a long walk, and they differ between the sync and async twins.
+
+**Time per request.** `HttpClient(max_duration=...)` (120 seconds by default) caps
+one attempt, body read included, so a server that trickles a response cannot hold
+a walk open forever. The async twins cancel the attempt at the deadline. The sync
+twins cannot interrupt a read that is in progress: they check the deadline between
+body chunks, and each socket wait is capped by `timeout`, so a sync attempt can
+overrun `max_duration` by up to a few socket waits before it is abandoned. Set
+`timeout` as well when a tight bound matters on the sync path.
+
+**Memory per fetch.** `fetch()` keeps every review it collects, `raw` payload
+included, until it returns. For each country that is up to `max_pages` pages of
+reviews, and `Country.ALL` multiplies it by 155 storefronts. Bound a large walk
+with `max_pages` and `limit`, or stream it with `iter_reviews()` (or
+`aiter_reviews()`), which holds one page at a time.
 
 ---
 
