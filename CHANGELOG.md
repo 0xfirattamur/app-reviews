@@ -6,6 +6,12 @@ recent versions are also kept in
 
 ## Unreleased
 
+## [1.4.0] - 2026-12-13
+
+Failure checks, scoped cursors, hashable reviews, and hardened store boundaries.
+Review equality and serialized output have changed; see the
+[release notes](https://github.com/0xfirattamur/app-reviews/blob/main/.github/release-notes/v1.4.0.md#migration) before upgrading.
+
 ### Added
 
 - `FetchResult.ok` is `True` when no country failed, the same test as `not
@@ -28,7 +34,8 @@ recent versions are also kept in
 ### Changed
 
 - `Review` equality and hash now ignore `raw` and `fetched_at`, so
-  `set(reviews)` deduplicates re-fetched reviews.
+  `set(reviews)` deduplicates reviews whose remaining fields match. Use
+  `Review.key` for identity-only deduplication.
 - `AppStoreVersion` is now hashable; its `release_notes` still count for
   equality.
 
@@ -394,3 +401,4 @@ Initial release.
 [0.2.0]: https://github.com/0xfirattamur/app-reviews/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/0xfirattamur/app-reviews/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/0xfirattamur/app-reviews/releases/tag/v0.1.0
+[1.4.0]: https://github.com/0xfirattamur/app-reviews/compare/v1.3.0...v1.4.0
